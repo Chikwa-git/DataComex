@@ -1,53 +1,38 @@
-# 📊 DataComex - Brazilian Foreign Trade Intelligence
+# 📊 DataComex: Brazilian Foreign Trade Intelligence
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](https://www.python.org/)
-[![Flask](https://img.shields.io/badge/Flask-2.3-black)](https://flask.palletsprojects.com/)
+[![Flask](https://img.shields.io/badge/Flask-3.1-black)](https://flask.palletsprojects.com/)
 [![Groq](https://img.shields.io/badge/Groq-Llama%203.3-orange)](https://console.groq.com/)
-[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Production%20Ready-brightgreen)]()
 
-> **AI-powered query tool for Brazilian export/import data (ComexStat)** — transform raw government trade data into actionable business insights.
+> **AI-powered query tool for Brazilian export/import data (ComexStat):** pick a product code, a year and a trade flow, and get the main partner countries, the monthly evolution and an LLM-written analysis.
 
 ---
 
 ## 🎯 The Problem
 
-Brazilian foreign trade professionals, analysts, and small exporters face a common challenge: **ComexStat data is powerful but difficult to access and interpret**. Raw spreadsheets, complex APIs, and lack of contextual analysis make quick decision-making nearly impossible.
+Brazilian foreign trade professionals, analysts and small exporters face a common challenge: **ComexStat data is powerful but hard to access and interpret**. Raw spreadsheets, a complex API and no context make quick decisions difficult.
 
-**DataComex solves this** by combining real government data with AI-generated insights — turning numbers into business intelligence.
+DataComex combines real government data with an AI-generated first reading of what it means. It was built by a developer who worked for nearly 5 years in international air freight.
 
 ---
 
 ## ✨ Features
 
 - 🔍 **Query by NCM code** (Brazilian product classification)
-- 📈 **Trade flow analysis**: Export or import, any year (1989–present)
-- 🌎 **Geographic intelligence**: Top 10 destination/origin countries with FOB values
-- 📅 **Monthly evolution tracking** — spot seasonal patterns
-- 🤖 **AI-powered insights** (Llama 3.3 via Groq):
-  - Market trend analysis
-  - Opportunity identification
-  - Context beyond raw numbers
-- 💾 **Smart caching** with SQLite — avoids redundant API calls
-- 📱 **Responsive design** with Bootstrap 5
+- 📈 **Export or import flow**, any year available in ComexStat
+- 🌎 **Top 10 destination/origin countries** with FOB values (USD)
+- 📅 **Monthly evolution** to spot seasonal patterns
+- 🤖 **AI analysis** (Llama 3.3 70B via Groq): geographic pattern, why those countries lead, possible opportunities and risks
+- 💾 **SQLite cache** with a 24-hour TTL to avoid repeated API calls
+- 📱 **Responsive interface** with Bootstrap 5
 
 ---
 
 ## 🖼️ Preview
 
-*(Add a screenshot here! I recommend showing: search form + results page with AI analysis)*
+<!-- Add a screenshot of the results page here, e.g. ![DataComex results](docs/screenshot.png) -->
 
-**Example query and AI insight:**
-
-```
-NCM: 0901.11.10 (Coffee, not roasted)
-Flow: Export
-Year: 2024
-
-AI Insight:
-"Brazilian coffee exports to Germany increased 23% in Q3 2024, driven by...
-Potential opportunity: Premium coffee segments to Scandinavia..."
-```
+Example query: NCM `0901.11.10` (coffee, not roasted), flow **Export**, year **2024**.
 
 ---
 
@@ -55,12 +40,12 @@ Potential opportunity: Premium coffee segments to Scandinavia..."
 
 | Layer | Technology |
 |-------|------------|
-| **Backend** | Python 3.10+ / Flask |
-| **Frontend** | Bootstrap 5 + Jinja2 templates |
-| **External API** | ComexStat (Brazilian Ministry of Trade) |
+| **Backend** | Python 3.10+ / Flask (app factory + blueprint) |
+| **Frontend** | Jinja2 templates + Bootstrap 5 |
+| **External API** | ComexStat (Brazilian Ministry of Development, Industry, Trade and Services) |
 | **AI Provider** | Groq (Llama 3.3 70B) |
 | **Cache** | SQLite (24h TTL) |
-| **HTTP Client** | Requests |
+| **HTTP Client** | urllib (standard library) |
 | **Config** | python-dotenv |
 
 ---
@@ -69,26 +54,25 @@ Potential opportunity: Premium coffee segments to Scandinavia..."
 
 ### Prerequisites
 - Python 3.10+
-- Groq API key ([free tier at console.groq.com](https://console.groq.com/))
+- Groq API key (free tier at [console.groq.com](https://console.groq.com/))
 
 ### Installation
 
 ```bash
-# Clone the repository
 git clone https://github.com/Chikwa-git/DataComex.git
 cd DataComex
 
-# Create and activate virtual environment
 python3 -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+source venv/bin/activate      # Windows: venv\Scripts\activate
 
-# Install dependencies
 pip install -r requirements.txt
 
-# Set up API key
+# Folder used by the SQLite cache
+mkdir -p data
+
+# API key
 echo "GROQ_API_KEY=your_api_key_here" > .env
 
-# Run the application
 python run.py
 ```
 
@@ -98,11 +82,11 @@ Open http://127.0.0.1:5000 in your browser.
 
 ## 📖 How It Works
 
-1. User inputs NCM code, year, and trade flow (export/import)
-2. Flask backend queries the ComexStat API with caching
-3. Data is processed and displayed in tables (top countries + monthly evolution)
-4. AI analysis is generated on-demand via Groq (Llama 3.3)
-5. Results are cached for 24 hours to minimize API calls
+1. The user enters an NCM code, a year and a trade flow (export/import)
+2. Flask calls the ComexStat `/general` endpoint twice: totals by country and monthly totals
+3. Each response is cached in SQLite for 24 hours
+4. The top 10 countries are sent to Llama 3.3 (Groq) with a prompt asking for patterns, reasons, opportunities and risks
+5. The page shows the country table, the monthly evolution and the AI analysis
 
 ---
 
@@ -112,16 +96,17 @@ Open http://127.0.0.1:5000 in your browser.
 DataComex/
 ├── app/
 │   ├── __init__.py      # Flask app factory
-│   ├── routes.py        # Main endpoints
-│   ├── comex_api.py     # ComexStat API wrapper
-│   ├── ai_service.py    # Groq integration
-│   ├── cache.py         # SQLite caching logic
-│   └── templates/       # HTML templates
-├── .env                 # API keys (not committed)
-├── requirements.txt     # Python dependencies
+│   ├── routes.py        # Endpoints: form and analysis
+│   ├── comexstat.py     # ComexStat API client
+│   ├── ai.py            # Groq integration and prompt
+│   ├── cache.py         # SQLite cache with TTL
+│   └── templates/       # base, index and result pages
+├── requirements.txt
 ├── run.py               # Entry point
-└── README.md            # This file
+└── README.md
 ```
+
+`data/cache.db` and `.env` are created locally and are not committed.
 
 ---
 
@@ -129,54 +114,50 @@ DataComex/
 
 | User | How DataComex helps |
 |------|---------------------|
-| Small exporter | Find best destination countries for your product |
+| Small exporter | See which countries buy a product the most |
 | Trade analyst | Track monthly trends and seasonality |
 | Student | Learn NCM codes and trade flows interactively |
-| Researcher | Validate hypotheses about Brazilian trade patterns |
+| Researcher | Check hypotheses about Brazilian trade patterns |
 
 ---
 
-## 🔮 Future Improvements
+## ⚠️ Limitations
 
+- The AI analysis is a first reading generated by an LLM, not verified market research.
+- Runs locally with Flask's development server; it is not set up for production deployment.
+- No automated tests yet.
+
+---
+
+## 🔮 Next Steps
+
+- Automated tests with pytest, mocking the ComexStat and Groq calls
 - Compare multiple NCM codes side by side
-- Historical trend charts with Plotly
-- PDF report export
-- Alert system for trade flow changes
-- Docker containerization
+- Trend charts
+- Docker setup
 
 ---
 
 ## 👤 Author
 
-**Lincoln Okoti Neves**
+**Lincoln Okoti Neves**, junior backend developer (Python) focused on automation and AI, with a background in international trade.
 
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-blue)](https://www.linkedin.com/in/lincoln-neves100/)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-blue)](https://www.linkedin.com/in/lincoln-okoti/)
 [![GitHub](https://img.shields.io/badge/GitHub-Chikwa--git-lightgrey)](https://github.com/Chikwa-git)
-
-Former foreign trade professional turned developer — building tools at the intersection of trade data and AI.
 
 ---
 
 ## 📚 Part of My Portfolio
 
-- [Radar Político](https://github.com/Chikwa-git/political-tracker) — Parliamentary transparency with AI
-- **DataComex** — Brazilian foreign trade intelligence *(you are here)*
-- [Nucleus](https://github.com/Chikwa-git/nucleus) — Multi-provider document summarizer
-
----
-
-## 📄 License
-
-MIT — feel free to use, modify, and contribute.
+- [Radar Político](https://github.com/Chikwa-git/political-tracker): voting analysis of Brazilian federal deputies with AI
+- **DataComex**: Brazilian foreign trade intelligence *(you are here)*
+- [Fundamenta](https://github.com/Chikwa-git/Fundamenta): ML pipeline for the financial health of B3 companies
+- [Nucleus](https://github.com/Chikwa-git/nucleus): multi-provider document summarizer
 
 ---
 
 ## 🙏 Acknowledgments
 
-- [ComexStat API](https://comexstat.mdic.gov.br/) — Brazilian Ministry of Trade
-- [Groq](https://console.groq.com/) — Lightning-fast Llama inference
-- [CS50x](https://cs50.harvard.edu/x/) — Where this journey began
-
----
-
-*Made with ☕ and Python — because trade data shouldn't be locked in spreadsheets.*
+- [ComexStat](https://comexstat.mdic.gov.br/): official Brazilian foreign trade statistics
+- [Groq](https://console.groq.com/): fast Llama inference
+- [CS50x](https://cs50.harvard.edu/x/): where this journey began
